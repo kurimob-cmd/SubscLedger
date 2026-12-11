@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>サブスク棚卸し | Subscription Ledger</title>
+<meta name="description" content="サブスクを全部書き出して、月額・年額換算、次回支払日、使ってないかもチェック、解約候補の節約額まで分かる棚卸しアプリ。ブラウザだけ・登録不要・無料。">
+<meta property="og:title" content="サブスク棚卸し | Subscription Ledger">
+<meta property="og:description" content="List every subscription, see monthly/yearly totals, upcoming payments, and how much you'd save by cancelling the ones you don't use.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kurimob-cmd.github.io/SubscLedger/">
+<meta name="twitter:card" content="summary">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#1c2430;--sub:#5b6a7a;--line:#e2e8f0;--accent:#2563eb;--accent2:#7c3aed;--warn:#d97706;--warnbg:#fff7e6;--bad:#dc2626;--good:#059669;--card:#fff;--bg:#f2f5fa}
+body{font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{background:linear-gradient(135deg,#1d4ed8,#7c3aed);color:#fff;padding:22px 16px 18px}
+.wrap{max-width:880px;margin:0 auto;padding:0 14px}
+header .wrap{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+h1{font-size:26px;letter-spacing:.02em}
+.lead{opacity:.92;font-size:13.5px;margin-top:4px;max-width:620px}
+#langBtn{flex:none;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.55);color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer}
+main{padding:16px 0 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+.card h2{font-size:16px;margin-bottom:10px}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:linear-gradient(160deg,#eff6ff,#f5f3ff);border:1px solid #dbeafe;border-radius:12px;padding:12px}
+.stat .label{font-size:12px;color:var(--sub)}
+.stat .value{font-size:24px;font-weight:800;margin-top:2px}
+.stat .note{font-size:11.5px;color:var(--sub)}
+.stat.save{background:linear-gradient(160deg,#ecfdf5,#f0fdf4);border-color:#a7f3d0}
+form .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{font-size:12.5px;color:var(--sub);display:block}
+input,select,textarea{width:100%;margin-top:3px;padding:9px 10px;border:1px solid var(--line);border-radius:9px;font-size:15px;background:#fff;color:var(--ink)}
+textarea{resize:vertical;min-height:38px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button{border:none;border-radius:999px;padding:9px 18px;font-size:14px;cursor:pointer;background:#e8eef7;color:var(--ink)}
+button.primary{background:var(--accent);color:#fff;font-weight:700}
+button.ghost{background:#fff;border:1px solid var(--line)}
+button.small{padding:5px 12px;font-size:12.5px}
+button.danger{background:#fef2f2;color:var(--bad)}
+.item{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.item.unused{border-color:#f5c66b;background:var(--warnbg)}
+.item.candidate{outline:2px dashed #f0a6a6}
+.item-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.item-name{font-weight:800;font-size:16.5px}
+.badge{display:inline-block;font-size:11px;border-radius:999px;padding:1px 9px;background:#eef2ff;color:#3730a3;margin-left:6px;vertical-align:2px}
+.badge.warn{background:#fef3c7;color:#92400e}
+.badge.cand{background:#fee2e2;color:#991b1b}
+.price{font-weight:800;font-size:17px;white-space:nowrap}
+.price small{font-weight:400;color:var(--sub);font-size:12px}
+.meta{font-size:12.5px;color:var(--sub);margin-top:3px}
+.meta .warn-t{color:var(--warn);font-weight:700}
+.item-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;align-items:center}
+.chk{display:inline-flex;gap:5px;align-items:center;font-size:13px;color:var(--ink)}
+.chk input{width:auto;margin:0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--sub);font-size:12px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.bar-row{display:grid;grid-template-columns:64px 1fr 92px;gap:8px;align-items:center;margin:5px 0;font-size:13px}
+.bar-track{background:#e8eef7;border-radius:6px;height:16px;overflow:hidden}
+.bar-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:6px;min-width:2px}
+.bar-amt{text-align:right;font-variant-numeric:tabular-nums}
+.empty{color:var(--sub);font-size:14px;padding:10px 0}
+footer{color:var(--sub);font-size:12.5px;text-align:center;padding:0 14px 34px}
+footer a{color:var(--accent)}
+.soon{font-weight:700;color:var(--bad)}
+@media(max-width:560px){h1{font-size:22px}.stat .value{font-size:20px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div>
+      <h1 id="t-title">🧾 サブスク棚卸し</h1>
+      <p class="lead" id="t-lead">入ってるサブスクを全部書き出すと、月いくら・年いくら払ってるかが見えてくる。使ってないものは解約候補にして、節約額を計算しよう。</p>
+    </div>
+    <button id="langBtn">EN</button>
+  </div>
+</header>
+<main class="wrap">
+  <section class="card">
+    <div class="summary">
+      <div class="stat"><div class="label" id="t-monthlyEq">月額換算</div><div class="value" id="sumMonthly">¥0</div><div class="note" id="t-perMonth">/ 月</div></div>
+      <div class="stat"><div class="label" id="t-yearlyEq">年額換算</div><div class="value" id="sumYearly">¥0</div><div class="note" id="t-perYear">/ 年</div></div>
+      <div class="stat"><div class="label" id="t-count">登録数</div><div class="value" id="sumCount">0</div><div class="note" id="t-countNote">件のサブスク</div></div>
+      <div class="stat save"><div class="label" id="t-saveLabel">解約候補を切ると</div><div class="value" id="sumSave">¥0</div><div class="note" id="t-saveNote">/ 年の節約</div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 id="t-formTitle">サブスクを追加</h2>
+    <form id="subForm" autocomplete="off">
+      <div class="grid">
+        <label><span data-t="name">名前</span><input id="f-name" required maxlength="60" placeholder="Netflix"></label>
+        <label><span data-t="amount">金額（円）</span><input id="f-amount" type="number" min="0" step="1" required placeholder="1490"></label>
+        <label><span data-t="cycle">周期</span>
+          <select id="f-cycle">
+            <option value="monthly" data-t="monthly">月額</option>
+            <option value="yearly" data-t="yearly">年額</option>
+            <option value="weekly" data-t="weekly">週額</option>
+          </select>
+        </label>
+        <label id="w-payDay"><span data-t="payDay">支払日（毎月◯日）</span><input id="f-payDay" type="number" min="1" max="31" value="1"></label>
+        <label id="w-payMonth" style="display:none"><span data-t="payMonth">支払月</span><input id="f-payMonth" type="number" min="1" max="12" value="1"></label>
+        <label id="w-weekday" style="display:none"><span data-t="weekday">支払曜日</span>
+          <select id="f-weekday"></select>
+        </label>
+        <label><span data-t="category">カテゴリ</span>
+          <select id="f-category">
+            <option value="video" data-t="catVideo">動画</option>
+            <option value="music" data-t="catMusic">音楽</option>
+            <option value="cloud" data-t="catCloud">クラウド</option>
+            <option value="telecom" data-t="catTelecom">通信</option>
+            <option value="insurance" data-t="catInsurance">保険</option>
+            <option value="other" data-t="catOther">その他</option>
+          </select>
+        </label>
+        <label><span data-t="lastUsed">最終利用日</span><input id="f-lastUsed" type="date"></label>
+        <label><span data-t="memo">メモ</span><input id="f-memo" maxlength="120" placeholder=""></label>
+      </div>
+      <div class="row">
+        <button type="submit" class="primary" id="submitBtn">追加する</button>
+        <button type="button" class="ghost" id="cancelEdit" style="display:none">編集をやめる</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 id="t-listTitle">サブスク一覧</h2>
+    <div id="list"></div>
+    <div class="row">
+      <button class="ghost" id="sampleBtn">サンプルデータを入れる</button>
+      <button class="ghost" id="exportBtn">CSV書き出し</button>
+      <button class="ghost" id="importBtn">CSV取り込み</button>
+      <input type="file" id="importFile" accept=".csv,text/csv" style="display:none">
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 id="t-nextTitle">次回支払日（近い順）</h2>
+    <div id="nextList"></div>
+  </section>
+
+  <section class="card">
+    <h2 id="t-catTitle">カテゴリ別集計（月額換算）</h2>
+    <div id="catList"></div>
+  </section>
+
+  <section class="card">
+    <h2 id="t-calTitle">年間支払カレンダー</h2>
+    <div id="calList"></div>
+  </section>
+</main>
+<footer>
+  <p id="t-foot">ブラウザだけ・登録不要・無料。データは端末の中だけに保存されます。</p>
+</footer>
+<script>
+"use strict";
+const LS_KEY="subscledger.v1", LS_LANG="subscledger.lang";
+const CATS=["video","music","cloud","telecom","insurance","other"];
+const I18N={
+ja:{title:"🧾 サブスク棚卸し",lead:"入ってるサブスクを全部書き出すと、月いくら・年いくら払ってるかが見えてくる。使ってないものは解約候補にして、節約額を計算しよう。",
+monthlyEq:"月額換算",yearlyEq:"年額換算",perMonth:"/ 月",perYear:"/ 年",count:"登録数",countNote:"件のサブスク",saveLabel:"解約候補を切ると",saveNote:"/ 年の節約",
+formTitle:"サブスクを追加",editTitle:"サブスクを編集",add:"追加する",save:"保存する",cancelEdit:"編集をやめる",
+name:"名前",amount:"金額（円）",cycle:"周期",monthly:"月額",yearly:"年額",weekly:"週額",
+payDay:"支払日（毎月◯日）",payDayY:"支払日（◯日）",payMonth:"支払月",weekday:"支払曜日",category:"カテゴリ",lastUsed:"最終利用日",memo:"メモ",
+catVideo:"動画",catMusic:"音楽",catCloud:"クラウド",catTelecom:"通信",catInsurance:"保険",catOther:"その他",
+listTitle:"サブスク一覧",sample:"サンプルデータを入れる",exportCsv:"CSV書き出し",importCsv:"CSV取り込み",
+nextTitle:"次回支払日（近い順）",catTitle:"カテゴリ別集計（月額換算）",calTitle:"年間支払カレンダー",
+foot:"ブラウザだけ・登録不要・無料。データは端末の中だけに保存されます。",
+empty:"まだ登録がありません。上のフォームから追加するか、サンプルデータを入れてみてください。",
+edit:"編集",del:"削除",usedToday:"今日使った",candidate:"解約候補",unusedBadge:"使ってないかも",
+nextPay:"次回",monthlyEqShort:"月換算",yearlyEqShort:"年換算",lastUsedShort:"最終利用",
+daysAgo:d=>d===0?"今日":d+"日前",unusedWarn:d=>d+"日使ってないかも",noLastUsed:"最終利用日未記録",
+inDays:d=>d===0?"今日":d===1?"明日":d+"日後",confirmDel:n=>"「"+n+"」を削除しますか？",
+confirmSample:"サンプルデータで置き換えますか？（今の登録は消えます）",
+importDone:n=>n+"件を取り込みました。",importFail:"CSVを読み込めませんでした。",
+weekdays:["日","月","火","水","木","金","土"],monthLabel:m=>m+"月",calYear:y=>y+"年の月別支払額",
+catHead:"カテゴリ",amtHead:"月額換算",shareHead:"割合",dateHead:"支払日",nameHead:"名前",priceHead:"金額"},
+en:{title:"🧾 Subscription Ledger",lead:"List every subscription you pay for and see the real monthly and yearly total. Flag the ones you don't use and see how much cancelling would save.",
+monthlyEq:"Monthly equivalent",yearlyEq:"Yearly equivalent",perMonth:"/ month",perYear:"/ year",count:"Subscriptions",countNote:"registered",saveLabel:"Cancelling candidates saves",saveNote:"/ year",
+formTitle:"Add a subscription",editTitle:"Edit subscription",add:"Add",save:"Save",cancelEdit:"Cancel edit",
+name:"Name",amount:"Amount (¥)",cycle:"Cycle",monthly:"Monthly",yearly:"Yearly",weekly:"Weekly",
+payDay:"Billing day (of month)",payDayY:"Billing day",payMonth:"Billing month",weekday:"Billing weekday",category:"Category",lastUsed:"Last used",memo:"Memo",
+catVideo:"Video",catMusic:"Music",catCloud:"Cloud",catTelecom:"Telecom",catInsurance:"Insurance",catOther:"Other",
+listTitle:"Your subscriptions",sample:"Load sample data",exportCsv:"Export CSV",importCsv:"Import CSV",
+nextTitle:"Upcoming payments",catTitle:"By category (monthly equivalent)",calTitle:"Yearly payment calendar",
+foot:"Runs in your browser. No sign-up, free. Data stays on your device.",
+empty:"Nothing registered yet. Add one above, or load the sample data.",
+edit:"Edit",del:"Delete",usedToday:"Used today",candidate:"Cancel candidate",unusedBadge:"Maybe unused",
+nextPay:"Next",monthlyEqShort:"/mo eq.",yearlyEqShort:"/yr eq.",lastUsedShort:"Last used",
+daysAgo:d=>d===0?"today":d+"d ago",unusedWarn:d=>"Unused for "+d+" days?",noLastUsed:"Last used not recorded",
+inDays:d=>d===0?"today":d===1?"tomorrow":"in "+d+"d",confirmDel:n=>"Delete \""+n+"\"?",
+confirmSample:"Replace current data with sample data?",
+importDone:n=>"Imported "+n+" subscriptions.",importFail:"Could not read that CSV.",
+weekdays:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],monthLabel:m=>["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m-1],calYear:y=>"Monthly payments in "+y,
+catHead:"Category",amtHead:"Monthly eq.",shareHead:"Share",dateHead:"Date",nameHead:"Name",priceHead:"Amount"}
+};
+let lang=localStorage.getItem(LS_LANG)||"ja";
+let items=[];
+try{items=JSON.parse(localStorage.getItem(LS_KEY)||"[]")}catch(e){items=[]}
+let editId=null;
+const $=id=>document.getElementById(id);
+const t=()=>I18N[lang];
+const yen=n=>"¥"+Math.round(n).toLocaleString("ja-JP");
+function save(){localStorage.setItem(LS_KEY,JSON.stringify(items))}
+function monthlyEq(it){return it.cycle==="weekly"?it.amount*52/12:it.cycle==="yearly"?it.amount/12:it.amount}
+function yearlyEq(it){return it.cycle==="weekly"?it.amount*52:it.cycle==="yearly"?it.amount:it.amount*12}
+function clampDay(y,m,d){return Math.min(d,new Date(y,m,0).getDate())}
+function startOfDay(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate())}
+function nextPayment(it,from){
+  const today=startOfDay(from||new Date());
+  if(it.cycle==="weekly"){
+    const diff=(it.weekday-today.getDay()+7)%7;
+    const d=new Date(today);d.setDate(d.getDate()+diff);return d;
+  }
+  if(it.cycle==="yearly"){
+    let y=today.getFullYear();
+    let d=new Date(y,it.payMonth-1,clampDay(y,it.payMonth,it.payDay));
+    if(d<today)d=new Date(y+1,it.payMonth-1,clampDay(y+1,it.payMonth,it.payDay));
+    return d;
+  }
+  let y=today.getFullYear(),m=today.getMonth()+1;
+  let d=new Date(y,m-1,clampDay(y,m,it.payDay));
+  if(d<today){m++;if(m>12){m=1;y++}d=new Date(y,m-1,clampDay(y,m,it.payDay))}
+  return d;
+}
+function daysBetween(a,b){return Math.round((startOfDay(b)-startOfDay(a))/86400000)}
+function fmtDate(d){return lang==="ja"?(d.getMonth()+1)+"/"+d.getDate()+"（"+t().weekdays[d.getDay()]+"）":t().monthLabel(d.getMonth()+1)+" "+d.getDate()}
+function catName(c){return t()["cat"+c.charAt(0).toUpperCase()+c.slice(1)]||c}
+function cycleName(c){return t()[c]}
+function esc(s){return String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
+function unusedDays(it){
+  if(!it.lastUsed)return null;
+  const d=daysBetween(new Date(it.lastUsed+"T00:00:00"),new Date());
+  return d;
+}
+function render(){
+  const L=t();
+  document.documentElement.lang=lang;
+  $("t-title").textContent=L.title;$("t-lead").textContent=L.lead;
+  $("langBtn").textContent=lang==="ja"?"EN":"日本語";
+  $("t-monthlyEq").textContent=L.monthlyEq;$("t-yearlyEq").textContent=L.yearlyEq;
+  $("t-perMonth").textContent=L.perMonth;$("t-perYear").textContent=L.perYear;
+  $("t-count").textContent=L.count;$("t-countNote").textContent=L.countNote;
+  $("t-saveLabel").textContent=L.saveLabel;$("t-saveNote").textContent=L.saveNote;
+  $("t-formTitle").textContent=editId?L.editTitle:L.formTitle;
+  $("submitBtn").textContent=editId?L.save:L.add;
+  $("cancelEdit").textContent=L.cancelEdit;$("cancelEdit").style.display=editId?"":"none";
+  document.querySelectorAll("[data-t]").forEach(el=>{el.textContent=L[el.dataset.t]||el.textContent});
+  $("t-listTitle").textContent=L.listTitle;$("sampleBtn").textContent=L.sample;
+  $("exportBtn").textContent=L.exportCsv;$("importBtn").textContent=L.importCsv;
+  $("t-nextTitle").textContent=L.nextTitle;$("t-catTitle").textContent=L.catTitle;
+  $("t-calTitle").textContent=L.calTitle;$("t-foot").textContent=L.foot;
+  const wd=$("f-weekday");const cur=wd.value;
+  wd.innerHTML=L.weekdays.map((w,i)=>'<option value="'+i+'">'+w+"</option>").join("");
+  if(cur!=="")wd.value=cur;
+  updateCycleFields();
+  // summary
+  const mTotal=items.reduce((s,it)=>s+monthlyEq(it),0);
+  const yTotal=items.reduce((s,it)=>s+yearlyEq(it),0);
+  const saveTotal=items.filter(it=>it.candidate).reduce((s,it)=>s+yearlyEq(it),0);
+  $("sumMonthly").textContent=yen(mTotal);
+  $("sumYearly").textContent=yen(yTotal);
+  $("sumCount").textContent=items.length;
+  $("sumSave").textContent=yen(saveTotal);
+  // list
+  const list=$("list");
+  if(!items.length){list.innerHTML='<p class="empty">'+esc(L.empty)+"</p>"}
+  else{
+    list.innerHTML=items.map(it=>{
+      const ud=unusedDays(it);
+      const unused=ud!==null&&ud>=30;
+      const np=nextPayment(it);const inD=daysBetween(new Date(),np);
+      return '<div class="item'+(unused?" unused":"")+(it.candidate?" candidate":"")+'" data-id="'+it.id+'">'
+      +'<div class="item-top"><div><span class="item-name">'+esc(it.name)+'</span>'
+      +'<span class="badge">'+esc(catName(it.category))+"</span>"
+      +(unused?'<span class="badge warn">⚠ '+esc(L.unusedBadge)+"</span>":"")
+      +(it.candidate?'<span class="badge cand">'+esc(L.candidate)+"</span>":"")
+      +'</div><div class="price">'+yen(it.amount)+' <small>/ '+esc(cycleName(it.cycle))+"</small></div></div>"
+      +'<div class="meta">'+esc(L.monthlyEqShort)+" "+yen(monthlyEq(it))+" ・ "+esc(L.yearlyEqShort)+" "+yen(yearlyEq(it))
+      +" ・ "+esc(L.nextPay)+" "+fmtDate(np)+"（"+esc(L.inDays(inD))+"）"
+      +" ・ "+(ud===null?esc(L.noLastUsed):esc(L.lastUsedShort)+" "+esc(it.lastUsed)+"（"+esc(L.daysAgo(ud))+"）")
+      +(unused?' <span class="warn-t">⚠ '+esc(L.unusedWarn(ud))+"</span>":"")
+      +(it.memo?"<br>"+esc(it.memo):"")
+      +'</div><div class="item-actions">'
+      +'<button class="small" data-act="used">'+esc(L.usedToday)+"</button>"
+      +'<label class="chk"><input type="checkbox" data-act="candidate"'+(it.candidate?" checked":"")+">"+esc(L.candidate)+"</label>"
+      +'<button class="small ghost" data-act="edit">'+esc(L.edit)+"</button>"
+      +'<button class="small danger" data-act="del">'+esc(L.del)+"</button>"
+      +"</div></div>";
+    }).join("");
+  }
+  // next payments
+  const sorted=[...items].map(it=>({it,np:nextPayment(it)})).sort((a,b)=>a.np-b.np);
+  $("nextList").innerHTML=sorted.length?
+    "<table><tr><th>"+esc(L.dateHead)+"</th><th>"+esc(L.nameHead)+'</th><th class="num">'+esc(L.priceHead)+"</th></tr>"
+    +sorted.map(({it,np})=>{const inD=daysBetween(new Date(),np);
+      return "<tr><td>"+fmtDate(np)+' <span class="'+(inD<=3?"soon":"")+'">('+esc(L.inDays(inD))+")</span></td><td>"+esc(it.name)+'</td><td class="num">'+yen(it.amount)+"</td></tr>"}).join("")
+    +"</table>"
+    :'<p class="empty">'+esc(L.empty)+"</p>";
+  // categories
+  const catTotals=CATS.map(c=>({c,total:items.filter(it=>it.category===c).reduce((s,it)=>s+monthlyEq(it),0)})).filter(x=>x.total>0).sort((a,b)=>b.total-a.total);
+  $("catList").innerHTML=catTotals.length?
+    "<table><tr><th>"+esc(L.catHead)+'</th><th class="num">'+esc(L.amtHead)+'</th><th class="num">'+esc(L.shareHead)+"</th></tr>"
+    +catTotals.map(x=>"<tr><td>"+esc(catName(x.c))+'</td><td class="num">'+yen(x.total)+'</td><td class="num">'+(mTotal?Math.round(x.total/mTotal*100):0)+"%</td></tr>").join("")
+    +"</table>"
+    :'<p class="empty">'+esc(L.empty)+"</p>";
+  // yearly calendar (current year)
+  const year=new Date().getFullYear();
+  const months=Array.from({length:12},(_,i)=>i+1).map(m=>{
+    let total=0;
+    for(const it of items){
+      if(it.cycle==="monthly")total+=it.amount;
+      else if(it.cycle==="yearly"){if(it.payMonth===m)total+=it.amount}
+      else{ // weekly: count weekday occurrences in month
+        const dim=new Date(year,m,0).getDate();let cnt=0;
+        for(let d=1;d<=dim;d++)if(new Date(year,m-1,d).getDay()===it.weekday)cnt++;
+        total+=it.amount*cnt;
+      }
+    }
+    return{m,total};
+  });
+  const maxM=Math.max(...months.map(x=>x.total),1);
+  $("calList").innerHTML='<p class="meta" style="margin-bottom:8px">'+esc(L.calYear(year))+"</p>"
+    +months.map(x=>'<div class="bar-row"><span>'+esc(L.monthLabel(x.m))+'</span><div class="bar-track"><div class="bar-fill" style="width:'+Math.round(x.total/maxM*100)+'%"></div></div><span class="bar-amt">'+yen(x.total)+"</span></div>").join("");
+}
+function updateCycleFields(){
+  const c=$("f-cycle").value;
+  $("w-payDay").style.display=c==="weekly"?"none":"";
+  $("w-payMonth").style.display=c==="yearly"?"":"none";
+  $("w-weekday").style.display=c==="weekly"?"":"none";
+  const pd=document.querySelector('#w-payDay [data-t]');
+  if(pd)pd.textContent=c==="yearly"?t().payDayY:t().payDay;
+}
+$("f-cycle").addEventListener("change",updateCycleFields);
+$("langBtn").addEventListener("click",()=>{lang=lang==="ja"?"en":"ja";localStorage.setItem(LS_LANG,lang);render()});
+function readForm(){
+  return{
+    name:$("f-name").value.trim(),
+    amount:Math.max(0,parseInt($("f-amount").value,10)||0),
+    cycle:$("f-cycle").value,
+    payDay:Math.min(31,Math.max(1,parseInt($("f-payDay").value,10)||1)),
+    payMonth:Math.min(12,Math.max(1,parseInt($("f-payMonth").value,10)||1)),
+    weekday:parseInt($("f-weekday").value,10)||0,
+    category:$("f-category").value,
+    lastUsed:$("f-lastUsed").value||null,
+    memo:$("f-memo").value.trim()
+  };
+}
+$("subForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const data=readForm();if(!data.name)return;
+  if(editId){
+    const it=items.find(x=>x.id===editId);
+    if(it)Object.assign(it,data);
+    editId=null;
+  }else{
+    items.push(Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),candidate:false},data));
+  }
+  save();e.target.reset();$("f-payDay").value=1;$("f-payMonth").value=1;render();
+});
+$("cancelEdit").addEventListener("click",()=>{editId=null;$("subForm").reset();$("f-payDay").value=1;$("f-payMonth").value=1;render()});
+$("list").addEventListener("click",e=>{
+  const btn=e.target.closest("[data-act]");if(!btn)return;
+  const id=e.target.closest(".item")?.dataset.id;if(!id)return;
+  const it=items.find(x=>x.id===id);if(!it)return;
+  const act=btn.dataset.act;
+  if(act==="used"){it.lastUsed=new Date().toISOString().slice(0,10);save();render()}
+  else if(act==="del"){if(confirm(t().confirmDel(it.name))){items=items.filter(x=>x.id!==id);if(editId===id)editId=null;save();render()}}
+  else if(act==="edit"){
+    editId=id;
+    $("f-name").value=it.name;$("f-amount").value=it.amount;$("f-cycle").value=it.cycle;
+    $("f-payDay").value=it.payDay;$("f-payMonth").value=it.payMonth;$("f-weekday").value=it.weekday;
+    $("f-category").value=it.category;$("f-lastUsed").value=it.lastUsed||"";$("f-memo").value=it.memo||"";
+    render();window.scrollTo({top:0,behavior:"smooth"});
+  }
+});
+$("list").addEventListener("change",e=>{
+  const chk=e.target.closest('[data-act="candidate"]');if(!chk)return;
+  const id=e.target.closest(".item")?.dataset.id;
+  const it=items.find(x=>x.id===id);if(!it)return;
+  it.candidate=chk.checked;save();render();
+});
+function sampleData(){
+  const ago=d=>{const x=new Date();x.setDate(x.getDate()-d);return x.toISOString().slice(0,10)};
+  const mk=(name,amount,cycle,payDay,payMonth,weekday,category,lastUsed,memo,candidate)=>({
+    id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),
+    name,amount,cycle,payDay,payMonth,weekday,category,lastUsed,memo,candidate:!!candidate});
+  return[
+    mk("Netflix",1490,"monthly",15,1,0,"video",ago(2),"スタンダードプラン"),
+    mk("Spotify",980,"monthly",1,1,0,"music",ago(1),""),
+    mk("iCloud+ 200GB",450,"monthly",20,1,0,"cloud",ago(5),"写真のバックアップ"),
+    mk("Amazon Prime",5900,"yearly",10,4,0,"other",ago(12),"年払い"),
+    mk("YouTube Premium",1280,"monthly",5,1,0,"video",ago(45),"最近あまり見てない",true),
+    mk("ジム会費",8800,"monthly",27,1,0,"other",ago(60),"行けてない…",true),
+    mk("新聞電子版",4200,"monthly",1,1,0,"other",ago(3),""),
+    mk("週刊誌アプリ",600,"weekly",1,1,1,"other",ago(20),"毎週月曜")
+  ];
+}
+$("sampleBtn").addEventListener("click",()=>{
+  if(items.length&&!confirm(t().confirmSample))return;
+  items=sampleData();editId=null;save();render();
+});
+// CSV
+const CSV_HEAD=["name","amount","cycle","payDay","payMonth","weekday","category","lastUsed","memo","candidate"];
+function csvEscape(v){v=String(v??"");return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function toCSV(){
+  const rows=[CSV_HEAD.join(",")];
+  for(const it of items)rows.push(CSV_HEAD.map(h=>csvEscape(h==="candidate"?(it.candidate?1:0):it[h])).join(","));
+  return rows.join("\n");
+}
+function parseCSV(text){
+  const rows=[];let row=[],cell="",inQ=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(inQ){
+      if(ch==='"'){if(text[i+1]==='"'){cell+='"';i++}else inQ=false}
+      else cell+=ch;
+    }else if(ch==='"')inQ=true;
+    else if(ch===","){row.push(cell);cell=""}
+    else if(ch==="\n"||ch==="\r"){
+      if(ch==="\r"&&text[i+1]==="\n")i++;
+      row.push(cell);cell="";rows.push(row);row=[];
+    }else cell+=ch;
+  }
+  if(cell!==""||row.length){row.push(cell);rows.push(row)}
+  return rows.filter(r=>r.length>1||(r[0]&&r[0].trim()));
+}
+$("exportBtn").addEventListener("click",()=>{
+  const blob=new Blob(["\ufeff"+toCSV()],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download="subscriptions.csv";a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+});
+$("importBtn").addEventListener("click",()=>$("importFile").click());
+$("importFile").addEventListener("change",e=>{
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const rows=parseCSV(String(reader.result).replace(/^\ufeff/,""));
+      const head=rows[0].map(h=>h.trim());
+      const idx={};CSV_HEAD.forEach(h=>idx[h]=head.indexOf(h));
+      if(idx.name<0||idx.amount<0)throw new Error("bad header");
+      const imported=[];
+      for(const r of rows.slice(1)){
+        const name=(r[idx.name]||"").trim();if(!name)continue;
+        const cycle=["weekly","monthly","yearly"].includes(r[idx.cycle])?r[idx.cycle]:"monthly";
+        const category=CATS.includes(r[idx.category])?r[idx.category]:"other";
+        imported.push({
+          id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),
+          name,amount:Math.max(0,parseInt(r[idx.amount],10)||0),cycle,
+          payDay:Math.min(31,Math.max(1,parseInt(r[idx.payDay],10)||1)),
+          payMonth:Math.min(12,Math.max(1,parseInt(r[idx.payMonth],10)||1)),
+          weekday:Math.min(6,Math.max(0,parseInt(r[idx.weekday],10)||0)),
+          category,
+          lastUsed:/^\d{4}-\d{2}-\d{2}$/.test(r[idx.lastUsed]||"")?r[idx.lastUsed]:null,
+          memo:(r[idx.memo]||"").trim(),
+          candidate:r[idx.candidate]==="1"||r[idx.candidate]==="true"
+        });
+      }
+      if(!imported.length)throw new Error("empty");
+      items=imported;editId=null;save();render();
+      alert(t().importDone(imported.length));
+    }catch(err){alert(t().importFail)}
+    e.target.value="";
+  };
+  reader.readAsText(file);
+});
+document.getElementById("subForm").reset();document.getElementById("f-payDay").value=1;document.getElementById("f-payMonth").value=1;
+render();
+</script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "6eab04615e0d4e8c944a2d7a89e90d4f"}'></script>
+</body>
+</html>
