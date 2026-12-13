@@ -12,7 +12,7 @@
 <meta name="twitter:card" content="summary">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-:root{--ink:#1c2430;--sub:#5b6a7a;--line:#e2e8f0;--accent:#2563eb;--accent2:#7c3aed;--warn:#d97706;--warnbg:#fff7e6;--bad:#dc2626;--good:#059669;--card:#fff;--bg:#f2f5fa}
+:root{--ink:#1c2430;--sub:#5b6a7a;--line:#e2e8f0;--accent:#2563eb;--accent2:#7c3aed;--warn:#b45309;--warnbg:#fff7e6;--bad:#dc2626;--good:#047857;--card:#fff;--bg:#f2f5fa}
 body{font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
 header{background:linear-gradient(135deg,#1d4ed8,#7c3aed);color:#fff;padding:22px 16px 18px}
 .wrap{max-width:880px;margin:0 auto;padding:0 14px}
@@ -31,7 +31,7 @@ main{padding:16px 0 40px}
 .stat.save{background:linear-gradient(160deg,#ecfdf5,#f0fdf4);border-color:#a7f3d0}
 form .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 label{font-size:12.5px;color:var(--sub);display:block}
-input,select,textarea{width:100%;margin-top:3px;padding:9px 10px;border:1px solid var(--line);border-radius:9px;font-size:15px;background:#fff;color:var(--ink)}
+input,select,textarea{width:100%;margin-top:3px;padding:9px 10px;border:1px solid var(--line);border-radius:9px;font-size:16px;background:#fff;color:var(--ink)}
 textarea{resize:vertical;min-height:38px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 button{border:none;border-radius:999px;padding:9px 18px;font-size:14px;cursor:pointer;background:#e8eef7;color:var(--ink)}
@@ -67,6 +67,25 @@ footer{color:var(--sub);font-size:12.5px;text-align:center;padding:0 14px 34px}
 footer a{color:var(--accent)}
 .soon{font-weight:700;color:var(--bad)}
 @media(max-width:560px){h1{font-size:22px}.stat .value{font-size:20px}}
+
+/* a11y: focus ring / touch targets / reduced motion */
+:focus-visible{outline:3px solid #1a73e8;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.feedback{border-radius:10px;padding:11px 14px;margin:0 0 12px;font-size:14px;line-height:1.6}
+.feedback[hidden]{display:none}
+.form-err{color:#b93232;font-size:14px;margin-top:12px;min-height:1.4em}
+
+button{min-height:44px}
+button.small{min-height:44px;padding:8px 14px;font-size:13px}
+#langBtn{min-height:44px;padding:8px 16px}
+.item-actions{gap:8px}
+.chk{min-height:44px;padding:4px 2px}
+.chk input{width:20px;height:20px}
+.badge{font-size:12.5px}
+.stat .note{font-size:12.5px}
+th{font-size:12.5px}
+input,select{min-height:44px}
 </style>
 </head>
 <body>
@@ -80,6 +99,7 @@ footer a{color:var(--accent)}
   </div>
 </header>
 <main class="wrap">
+  <div class="feedback" id="feedback" aria-live="polite" hidden style="margin-top:16px"></div>
   <section class="card">
     <div class="summary">
       <div class="stat"><div class="label" id="t-monthlyEq">月額換算</div><div class="value" id="sumMonthly">¥0</div><div class="note" id="t-perMonth">/ 月</div></div>
@@ -296,17 +316,17 @@ function render(){
   // next payments
   const sorted=[...items].map(it=>({it,np:nextPayment(it)})).sort((a,b)=>a.np-b.np);
   $("nextList").innerHTML=sorted.length?
-    "<table><tr><th>"+esc(L.dateHead)+"</th><th>"+esc(L.nameHead)+'</th><th class="num">'+esc(L.priceHead)+"</th></tr>"
+    "<div class=\"table-wrap\"><table><tr><th>"+esc(L.dateHead)+"</th><th>"+esc(L.nameHead)+'</th><th class="num">'+esc(L.priceHead)+"</th></tr>"
     +sorted.map(({it,np})=>{const inD=daysBetween(new Date(),np);
       return "<tr><td>"+fmtDate(np)+' <span class="'+(inD<=3?"soon":"")+'">('+esc(L.inDays(inD))+")</span></td><td>"+esc(it.name)+'</td><td class="num">'+yen(it.amount)+"</td></tr>"}).join("")
-    +"</table>"
+    +"</table></div>"
     :'<p class="empty">'+esc(L.empty)+"</p>";
   // categories
   const catTotals=CATS.map(c=>({c,total:items.filter(it=>it.category===c).reduce((s,it)=>s+monthlyEq(it),0)})).filter(x=>x.total>0).sort((a,b)=>b.total-a.total);
   $("catList").innerHTML=catTotals.length?
-    "<table><tr><th>"+esc(L.catHead)+'</th><th class="num">'+esc(L.amtHead)+'</th><th class="num">'+esc(L.shareHead)+"</th></tr>"
+    "<div class=\"table-wrap\"><table><tr><th>"+esc(L.catHead)+'</th><th class="num">'+esc(L.amtHead)+'</th><th class="num">'+esc(L.shareHead)+"</th></tr>"
     +catTotals.map(x=>"<tr><td>"+esc(catName(x.c))+'</td><td class="num">'+yen(x.total)+'</td><td class="num">'+(mTotal?Math.round(x.total/mTotal*100):0)+"%</td></tr>").join("")
-    +"</table>"
+    +"</table></div>"
     :'<p class="empty">'+esc(L.empty)+"</p>";
   // yearly calendar (current year)
   const year=new Date().getFullYear();
@@ -464,8 +484,8 @@ $("importFile").addEventListener("change",e=>{
       }
       if(!imported.length)throw new Error("empty");
       items=imported;editId=null;save();render();
-      alert(t().importDone(imported.length));
-    }catch(err){alert(t().importFail)}
+      showFeedback(t().importDone(imported.length), false);
+    }catch(err){showFeedback(t().importFail, true)}
     e.target.value="";
   };
   reader.readAsText(file);
@@ -474,5 +494,39 @@ document.getElementById("subForm").reset();document.getElementById("f-payDay").v
 render();
 </script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "6eab04615e0d4e8c944a2d7a89e90d4f"}'></script>
+
+<script>
+/* a11y helpers: aria-pressed sync + inline feedback (aria-live) */
+(function(){
+  var SEL='button.chip,button.tab,.seg button,.lang-toggle button,#favFilter';
+  function sync(el){ if(el.matches&&el.matches(SEL)) el.setAttribute('aria-pressed', (el.classList.contains('on')||el.classList.contains('active'))?'true':'false'); }
+  function syncAll(root){ (root.querySelectorAll?root:document).querySelectorAll(SEL).forEach(sync); if(root!==document) sync(root); }
+  syncAll(document);
+  new MutationObserver(function(muts){
+    muts.forEach(function(m){
+      if(m.type==='attributes') sync(m.target);
+      m.addedNodes&&m.addedNodes.forEach(function(n){ if(n.nodeType===1) syncAll(n); });
+    });
+  }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+  window.showFeedback=function(msg,isError){
+    var el=document.getElementById('feedback');
+    if(!el){ el=document.createElement('div'); el.id='feedback'; el.className='feedback'; el.setAttribute('aria-live','polite'); document.body.prepend(el); }
+    el.hidden=false;
+    el.style.background=isError?'#fdecec':'#e8f5ec';
+    el.style.color=isError?'#8f1d1d':'#14532d';
+    el.style.border='1px solid '+(isError?'#e5a3a3':'#9fd3ae');
+    el.textContent='';
+    requestAnimationFrame(function(){ el.textContent=msg; el.scrollIntoView({block:'nearest'}); });
+  };
+  window.showFormError=function(msg){
+    var el=document.getElementById('formErr');
+    if(el){ el.textContent=''; requestAnimationFrame(function(){ el.textContent=msg; }); var f=document.querySelector('#view-edit input'); if(f) f.focus(); }
+    else window.showFeedback(msg,true);
+  };
+  var editView=document.getElementById('view-edit');
+  if(editView) new MutationObserver(function(){ if(editView.classList.contains('active')){ var e=document.getElementById('formErr'); if(e) e.textContent=''; } })
+    .observe(editView,{attributes:true,attributeFilter:['class']});
+})();
+</script>
 </body>
 </html>
